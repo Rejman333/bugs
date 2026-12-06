@@ -160,7 +160,7 @@ void PheromonesDraw(
     float cellHeight = (float)screenHeight / host->height;
 
     // Stała skala intensywności wizualnej
-    const float referenceConcentration = 20.0f;
+    const float referenceConcentration = 1.0f;
 
     // Poniżej tej wartości przestajemy rysować feromon
     const float visibilityThreshold = 0.01f;

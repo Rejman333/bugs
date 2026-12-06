@@ -12,6 +12,9 @@
 #include "UI/UI.h"
 #include "Rendering/WeponRenderer.h"
 
+// ORGANISMS
+#include "Rendering/OrganismRenderer.h"
+
 
 static inline void doZoom(Camera2D *camera, const float wheel) {
     camera->zoom += wheel * 0.15f;
@@ -81,26 +84,47 @@ int main(void) {
     for (int y = 0; y < host.height; y++) {
         for (int x = 0; x < host.width; x++) {
             size_t index = (size_t) y * host.width + x;
-
             host.cellsIntegrity[index] = 1.0f;
-
-            // Test energii — gradient od lewej do prawej
-            host.cellsEnergy[index] =
-                    ((float) x / (float) (host.width - 1)) * 10.0f;
-
-            // Test feromonów — okrągłe skupisko na środku mapy
-            float centerX = host.width / 2.0f;
-            float centerY = host.height / 2.0f;
-
-            float dx = x - centerX;
-            float dy = y - centerY;
-
-            float distanceSquared = dx * dx + dy * dy;
-
-            host.pheromones[index] =
-                    100.0f * expf(-distanceSquared / 200.0f);
         }
     }
+
+    // ============================
+    // ORGANISMS - Initialization
+    // ============================
+
+    enum { ORGANISM_COUNT = 60 };
+
+    Organism organisms[ORGANISM_COUNT] = {0};
+
+    for (int i = 0; i < ORGANISM_COUNT; i++) {
+        Organism *organism = &organisms[i];
+
+        // 10 signalers, 20 repairers
+        organism->type = i < 40
+            ? ORGANISM_SIGNALER
+            : ORGANISM_REPAIRER;
+
+        organism->state = STATE_PATROLLING;
+
+        // Position in grid coordinates
+        organism->x =
+            (float)GetRandomValue(0, host.width - 1) + 0.5f;
+
+        organism->y =
+            (float)GetRandomValue(0, host.height - 1) + 0.5f;
+
+        // Movement speed: 1-3 cells per second
+        organism->speed =
+            (float)GetRandomValue(1, 3);
+
+        // Random direction in radians
+        organism->direction =
+            (float)GetRandomValue(0, 359) * DEG2RAD;
+
+        organism->turnTimer = 0.0f;
+    }
+
+    // ============================
 
     const float cellSize = 10.0f;
 
@@ -115,13 +139,6 @@ int main(void) {
         (float) mapWidth / 2.0f + pan.x,
         (float) mapHeight / 2.0f + pan.y
     };
-
-
-    BugsStructure bugs = BugsProduce("../Assets/bug.png", 50);
-
-    bugs.sizes[0] = 20;
-    bugs.positions[0] = (Vector2){500, 500};
-    bugs.currentCount++;
 
 
     bool showHost = true;
@@ -211,6 +228,12 @@ int main(void) {
         HostUpdate(&host, dt);
         PheromonesUpdate(&host, dt, 1.0f);
 
+        // ORGANISMS - Update
+
+        for (int i = 0; i < ORGANISM_COUNT; i++) {
+            OrganismUpdate(&organisms[i], &host, dt);
+        }
+
         BeginDrawing();
         ClearBackground(BLACK);
 
@@ -228,8 +251,15 @@ int main(void) {
             PheromonesDraw(&host, mapWidth, mapHeight);
         }
 
+        // ORGANISMS - Render
+        OrganismsDraw(
+            organisms,
+            ORGANISM_COUNT,
+            &host,
+            mapWidth,
+            mapHeight
+        );
 
-        BugsDraw(&bugs, t);
         WeaponDraw(cursorType, worldPos, camera.zoom);
         EndMode2D();
 
@@ -239,8 +269,8 @@ int main(void) {
 
         EndDrawing();
     }
+
     HostDestroy(&host);
-    BugsDestroy(&bugs);
     CloseWindow();
 
     return 0;
